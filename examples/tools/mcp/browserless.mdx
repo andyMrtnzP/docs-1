@@ -6,11 +6,12 @@ description: "Creates an agent that uses Anthropic to drive a real browser via t
 """MCP Browserless Agent - Hosted browser automation
 
 This example shows how to create an agent that uses Anthropic to drive a real browser
-via the Browserless MCP server. The hosted endpoint at https://mcp.browserless.io/mcp
-exposes 10 tools, including a multi-turn `browserless_agent` that preserves browser
-state across calls — Agno's `MCPTools` keeps one MCP session alive for the lifetime
-of the `async with` block, so multi-step navigate → snapshot → click flows work
-without any session-management code.
+via the Browserless MCP server at https://mcp.browserless.io/mcp.
+
+The `browserless_agent` tool runs one-shot browser sessions by default: the browser
+closes after each tool call. For multi-step flows (navigate -> snapshot -> click),
+the agent sets `keepSessionAlive: true` on its first call and passes the returned
+`sessionId` on every later call, then closes the browser when it is done.
 
 Get a Browserless API key from https://account.browserless.io
 
@@ -54,14 +55,17 @@ async def run_agent(message: str) -> None:
             tools=[mcp_tools],
             instructions=(
                 "You drive a real browser via the browserless_agent tool. "
-                "Snapshot the page before extracting elements; use selector "
-                "references from the snapshot when calling text/click."
+                "Sessions are one-shot by default, so set keepSessionAlive to true "
+                "on your first browserless_agent call and pass the returned "
+                "sessionId on every later call. Snapshot the page before you "
+                "click or extract, and use selector references from the latest "
+                "snapshot. When you are done, send a close command."
             ),
             markdown=True,
         )
 
-        response_stream = await agent.arun(message)
-        await apprint_run_response(response_stream)
+        response = await agent.arun(message)
+        await apprint_run_response(response, markdown=True)
 
 
 # ---------------------------------------------------------------------------
@@ -71,9 +75,9 @@ async def run_agent(message: str) -> None:
 if __name__ == "__main__":
     asyncio.run(
         run_agent(
-            "Use browserless_agent to navigate to https://news.ycombinator.com, "
-            "click the first story link, and report the title and first paragraph "
-            "of that page."
+            "Use browserless_agent to open https://www.iana.org/help/example-domains, "
+            "click the 'IANA-managed Reserved Domains' link, and report the title "
+            "and first paragraph of the page it opens."
         )
     )
 ```
@@ -91,4 +95,4 @@ export ANTHROPIC_API_KEY="***"
 python browserless.py
 ```
 
-Runnable cookbook with stateless and multi-turn examples: [browserless/browserless-agno](https://github.com/browserless/browserless-agno).
+Runnable cookbook with stateless and multi-turn examples: [browserless/browserless-agno](https://github.com/browserless/browserless-agno). For how browser sessions are kept between tool calls, see [Browserless session lifetime](https://docs.browserless.io/mcp/browser-agent#session-lifetime).
